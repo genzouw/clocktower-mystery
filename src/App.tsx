@@ -9,6 +9,7 @@ import {
   hasProgress,
   loadCurrent,
   loadState,
+  nextGeneration,
   saveCurrent,
   saveState,
   scenarioStatus,
@@ -113,6 +114,8 @@ function Game({ scenario, onExit }: { scenario: Scenario; onExit: () => void }) 
     setToast(solveToast(scenario, id))
   }
 
+  const reset = () => dispatch({ type: 'reset', generation: nextGeneration(scenario, state) })
+
   if (onTitle) {
     return (
       <TitleScreen
@@ -123,7 +126,7 @@ function Game({ scenario, onExit }: { scenario: Scenario; onExit: () => void }) 
           setOnTitle(false)
         }}
         onReset={() => {
-          dispatch({ type: 'reset' })
+          reset()
           setOnTitle(false)
         }}
         onBack={onExit}
@@ -136,7 +139,7 @@ function Game({ scenario, onExit }: { scenario: Scenario; onExit: () => void }) 
       <EndingScreen
         scenario={scenario}
         stats={puzzleStats(scenario, state)}
-        onRestart={() => dispatch({ type: 'reset' })}
+        onRestart={reset}
         onBack={onExit}
       />
     )
