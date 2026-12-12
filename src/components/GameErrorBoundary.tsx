@@ -10,7 +10,7 @@ interface Props {
 
 /**
  * 遊んでいる間に描画で投げられた例外を受け止め、白い画面の代わりに理由と戻る操作を出す。
- * 一覧へ戻ると App がこの境界ごと外すため、次に選んだ事件は失敗を引きずらずに始まる
+ * 一覧へ戻ると App がこの境界ごと外す。ただしチャンクの読み込み失敗は lazy が保持するため、再読み込みするまで残る
  */
 export class GameErrorBoundary extends Component<Props, { crash: CrashKind | null }> {
   state: { crash: CrashKind | null } = { crash: null }
