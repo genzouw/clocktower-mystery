@@ -15,14 +15,24 @@ import {
 } from './game/storage'
 import type { EvidenceId, Hotspot, PuzzleId, RoomId, Scenario } from './game/types'
 import { buildWorld } from './game/world'
+import { ChunkLoadError } from './components/crash'
+import { GameErrorBoundary } from './components/GameErrorBoundary'
 import { MapView, Modal, Notebook } from './components/Panels'
 import { PuzzleModal } from './components/PuzzleModal'
 import { ScenarioSelect } from './components/ScenarioSelect'
 import { EndingScreen, TitleScreen } from './components/Screens'
 import { GUIDE_AUTO_CLOSE_MS, guideVisibleAfter } from './components/hud'
 
-// three.js は大きいので、タイトル画面を先に表示できるよう 3D 部分は後から読み込む
-const World3D = lazy(() => import('./three/World3D').then((m) => ({ default: m.World3D })))
+// three.js は大きいので、タイトル画面を先に表示できるよう 3D 部分は後から読み込む。
+// 読み込めないときは ChunkLoadError に包み、エラー境界が再読み込みを促す
+const World3D = lazy(() =>
+  import('./three/World3D').then(
+    (m) => ({ default: m.World3D }),
+    (cause: unknown) => {
+      throw new ChunkLoadError(cause)
+    },
+  ),
+)
 
 type Overlay =
   | { kind: 'puzzle'; id: PuzzleId }
@@ -41,7 +51,12 @@ export default function App({ scenarios = SCENARIOS }: { scenarios?: Scenario[] 
   }
 
   if (!selected) return <SelectView scenarios={scenarios} onSelect={select} />
-  return <Game key={selected.id} scenario={selected} onExit={() => setSelected(null)} />
+  const exit = () => setSelected(null)
+  return (
+    <GameErrorBoundary key={selected.id} onExit={exit}>
+      <Game scenario={selected} onExit={exit} />
+    </GameErrorBoundary>
+  )
 }
 
 /** 一覧を開くたびに、保存済みの進行から各シナリオの状態を読み直す */
