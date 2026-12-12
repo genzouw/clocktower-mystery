@@ -28,6 +28,7 @@ import {
 } from '../game/world'
 import { Joystick } from './Joystick'
 import { PlayerRig } from './playerRig'
+import { createRenderer } from './renderer'
 import {
   LABEL_EMPHASIS_MAX_SCALE,
   labelDistanceScale,
@@ -115,11 +116,7 @@ export function World3D(props: Props) {
       }}
       onPointerCancel={() => (look.current = null)}
     >
-      <Canvas
-        dpr={[1, 2]}
-        camera={{ fov: 70, near: 0.05, far: 60 }}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
-      >
+      <Canvas dpr={[1, 2]} camera={{ fov: 70, near: 0.05, far: 60 }} gl={createRenderer}>
         <color attach="background" args={['#0b0810']} />
         <fog attach="fog" args={['#0b0810', 6, 22]} />
         <hemisphereLight args={['#ffe2b0', '#2a1c22', 1.5]} />
