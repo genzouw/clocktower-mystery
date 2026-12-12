@@ -260,6 +260,21 @@ describe('同じ事件を開いた 2 つのタブからの保存', () => {
     expect(s.generation).toBe(3)
   })
 
+  it('古いタブの保存で「解決済み」と開始の記録が消えない', () => {
+    const store = memoryStore()
+    const stale = loadState(clocktower, store)
+    saveState(
+      clocktower,
+      { ...stale, started: true, solved: clocktower.puzzleOrder, cleared: true },
+      store,
+    )
+    saveState(clocktower, stale, store)
+
+    const s = loadState(clocktower, store)
+    expect(s.cleared).toBe(true)
+    expect(s.started).toBe(true)
+  })
+
   it('壊れた保存データには合わせず、手元の状態で上書きする', () => {
     const store = memoryStore({ 'clocktower-mystery:v1': '{壊れた' })
     // 開始の部屋と最初の証拠を持たない進行（更新前の版が書いた保存データから読み込める）
