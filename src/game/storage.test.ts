@@ -203,7 +203,8 @@ describe('同じ事件を開いた 2 つのタブからの保存', () => {
     expect(s.evidence).toEqual(['case', 'shoes', 'lefties'])
     expect(s.seen).toEqual(['p1', 'p2'])
     expect(s.visited).toEqual(['hall', 'study', 'library'])
-    expect(s.hintsUsed).toEqual({ p1: 1, p3: 2 })
+    // B が p1 のヒントを開いたのは A が p1 を解いた後なので、数えない
+    expect(s.hintsUsed).toEqual({ p3: 2 })
     expect(s.mistakes).toEqual({ p3: 2 })
     // 今いる部屋は、最後に保存したタブのもの
     expect(s.room).toBe('library')
@@ -273,6 +274,28 @@ describe('同じ事件を開いた 2 つのタブからの保存', () => {
     const s = loadState(clocktower, store)
     expect(s.cleared).toBe(true)
     expect(s.started).toBe(true)
+  })
+
+  it('別のタブで解いた後の誤答・ヒントは数えず、解く前の分は残す', () => {
+    const store = memoryStore()
+    const tabA = loadState(clocktower, store)
+    // B は p1 を解く前に、ヒントと誤答を 1 回ずつ記録する
+    const b1 = play(loadState(clocktower, store), [
+      { type: 'hint', id: 'p1' },
+      { type: 'mistake', id: 'p1' },
+    ])
+    saveState(clocktower, b1, store)
+    saveState(clocktower, play(tabA, [{ type: 'solve', id: 'p1' }]), store)
+    // B は A が解いたことを知らないまま、同じ謎でヒントと誤答を重ねる
+    const b2 = play(b1, [
+      { type: 'hint', id: 'p1' },
+      { type: 'mistake', id: 'p1' },
+    ])
+    saveState(clocktower, b2, store)
+
+    const s = loadState(clocktower, store)
+    expect(s.hintsUsed).toEqual({ p1: 1 })
+    expect(s.mistakes).toEqual({ p1: 1 })
   })
 
   it('壊れた保存データには合わせず、手元の状態で上書きする', () => {

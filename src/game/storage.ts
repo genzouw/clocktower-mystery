@@ -118,11 +118,14 @@ function maxCounts(
  * 保存する内容を決める。null なら書かない。
  * 同じ事件を開いた別のタブが先に保存していても、その進行を消さないようにする。
  * 世代が同じなら、増えるだけの記録を合わせる（回数は大きいほう、今いる部屋は手元のもの）。
+ * ただし保存済みで解けている謎の回数は増やさない（解いた後の入力は成績に含めない）。
  * 世代が違えば新しいほうを残し、「はじめから」の前の進行を初期化の後へ持ち込まない
  */
 function progressToSave(state: GameState, saved: GameState | null): GameState | null {
   if (saved === null || state.generation > saved.generation) return state
   if (state.generation < saved.generation) return null
+  const unsolved = (counts: GameState['hintsUsed']) =>
+    Object.fromEntries(Object.entries(counts).filter(([id]) => !saved.solved.includes(id)))
   return {
     ...state,
     started: saved.started || state.started,
@@ -130,8 +133,8 @@ function progressToSave(state: GameState, saved: GameState | null): GameState | 
     solved: unionIds(saved.solved, state.solved),
     evidence: unionIds(saved.evidence, state.evidence),
     seen: unionIds(saved.seen, state.seen),
-    hintsUsed: maxCounts(saved.hintsUsed, state.hintsUsed),
-    mistakes: maxCounts(saved.mistakes, state.mistakes),
+    hintsUsed: maxCounts(saved.hintsUsed, unsolved(state.hintsUsed)),
+    mistakes: maxCounts(saved.mistakes, unsolved(state.mistakes)),
     cleared: saved.cleared || state.cleared,
   }
 }
