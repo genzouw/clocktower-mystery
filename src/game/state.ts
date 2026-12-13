@@ -14,6 +14,11 @@ export interface GameState {
   /** 一度でも謎の画面を開いた謎（目印を伏せるシナリオで、題名を見せてよいか決める） */
   seen: PuzzleId[]
   cleared: boolean
+  /**
+   * 「はじめから」で初期化するたびに大きくなる番号。
+   * 別のタブが保存した進行と合わせるとき、初期化より前の進行かどうかを見分ける
+   */
+  generation: number
 }
 
 export function initialState(scenario: Scenario): GameState {
@@ -27,6 +32,7 @@ export function initialState(scenario: Scenario): GameState {
     mistakes: {},
     seen: [],
     cleared: false,
+    generation: 0,
   }
 }
 
@@ -38,7 +44,8 @@ export type Action =
   | { type: 'collect'; id: EvidenceId }
   | { type: 'hint'; id: PuzzleId }
   | { type: 'mistake'; id: PuzzleId }
-  | { type: 'reset' }
+  /** generation は、保存済みの進行も踏まえて決めた新しい世代（storage の nextGeneration） */
+  | { type: 'reset'; generation: number }
 
 function addUnique<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list : [...list, item]
@@ -85,7 +92,7 @@ export function reducerFor(scenario: Scenario) {
           mistakes: { ...state.mistakes, [action.id]: (state.mistakes[action.id] ?? 0) + 1 },
         }
       case 'reset':
-        return { ...initialState(scenario), started: true }
+        return { ...initialState(scenario), started: true, generation: action.generation }
     }
   }
 }

@@ -1,13 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { ScenarioSelect } from '../components/ScenarioSelect'
-import { reducerFor, initialState } from './state'
+import { reducerFor, initialState, type Action, type GameState } from './state'
 import { SCENARIOS } from './scenarios'
 import { clocktower } from './scenarios/clocktower'
 import {
   CURRENT_KEY,
   loadCurrent,
   loadState,
+  nextGeneration,
   parseSave,
   saveCurrent,
   saveKey,
@@ -68,14 +69,14 @@ describe('更新前に保存した進行（シナリオ 1）', () => {
   it('従来のキーから、内容を変えずに続きから遊べる状態として読み込める', () => {
     const store = memoryStore({ 'clocktower-mystery:v1': JSON.stringify(legacy) })
     const s = loadState(clocktower, store)
-    // seen の無い保存データは、解いた謎を開いたものとして補う
-    expect(s).toEqual({ ...legacy, seen: ['p1', 'p2'] })
+    // seen の無い保存データは解いた謎を開いたものとし、generation の無い保存データは世代 0 とする
+    expect(s).toEqual({ ...legacy, seen: ['p1', 'p2'], generation: 0 })
     expect(scenarioStatus(clocktower, s)).toEqual({ kind: 'playing', solved: 2, total: 10 })
   })
 
   it('保存すると従来のキーに同じ形式で書き、他のキーは増やさない', () => {
     const store = memoryStore()
-    const state = { ...legacy, seen: ['p1', 'p2'] }
+    const state = { ...legacy, seen: ['p1', 'p2'], generation: 0 }
     saveState(clocktower, state, store)
     expect([...store.data.keys()]).toEqual(['clocktower-mystery:v1'])
     expect(JSON.parse(store.data.get('clocktower-mystery:v1')!)).toEqual(state)
@@ -88,6 +89,7 @@ describe('更新前に保存した進行（シナリオ 1）', () => {
     expect(JSON.parse(store.data.get('clocktower-mystery:v1')!)).toEqual({
       ...legacy,
       seen: ['p1', 'p2'],
+      generation: 0,
     })
   })
 
@@ -123,7 +125,11 @@ describe('シナリオごとの保存', () => {
     const store = memoryStore()
     saveState(clocktower, { ...initialState(clocktower), solved: ['p1'], started: true }, store)
     saveState(dummy, { ...initialState(dummy), solved: ['p4'], started: true }, store)
-    const reset = reducerFor(dummy)(loadState(dummy, store), { type: 'reset' })
+    const loaded = loadState(dummy, store)
+    const reset = reducerFor(dummy)(loaded, {
+      type: 'reset',
+      generation: nextGeneration(dummy, loaded, store),
+    })
     saveState(dummy, reset, store)
     expect(loadState(dummy, store).solved).toEqual([])
     expect(loadState(clocktower, store).solved).toEqual(['p1'])
@@ -156,6 +162,151 @@ describe('シナリオごとの保存', () => {
   })
 })
 
+describe('同じ事件を開いた 2 つのタブからの保存', () => {
+  const play = (state: GameState, actions: Action[]) =>
+    actions.reduce(reducerFor(clocktower), state)
+  /** 保存済みの進行と手元の進行の両方を踏まえて「はじめから」を押す */
+  const reset = (state: GameState, store: KeyValueStore): Action => ({
+    type: 'reset',
+    generation: nextGeneration(clocktower, state, store),
+  })
+
+  it('古い状態から交互に保存しても、どちらかのタブで解いた謎・証拠・記録が消えない', () => {
+    const store = memoryStore()
+    // 2 つのタブが、同じ保存データを読み込んで開く
+    const tabA = loadState(clocktower, store)
+    const tabB = loadState(clocktower, store)
+
+    const a1 = play(tabA, [
+      { type: 'solve', id: 'p1' },
+      { type: 'hint', id: 'p3' },
+    ])
+    saveState(clocktower, a1, store)
+    // B は A の保存を読み直さないまま操作して保存する
+    const b1 = play(tabB, [
+      { type: 'move', to: 'study' },
+      { type: 'solve', id: 'p2' },
+      { type: 'hint', id: 'p1' },
+      { type: 'mistake', id: 'p3' },
+      { type: 'mistake', id: 'p3' },
+    ])
+    saveState(clocktower, b1, store)
+    // A も B の保存を読み直さないまま操作して保存する
+    const a2 = play(a1, [
+      { type: 'move', to: 'library' },
+      { type: 'hint', id: 'p3' },
+    ])
+    saveState(clocktower, a2, store)
+
+    const s = loadState(clocktower, store)
+    expect(s.solved).toEqual(['p1', 'p2'])
+    expect(s.evidence).toEqual(['case', 'shoes', 'lefties'])
+    expect(s.seen).toEqual(['p1', 'p2'])
+    expect(s.visited).toEqual(['hall', 'study', 'library'])
+    // B が p1 のヒントを開いたのは A が p1 を解いた後なので、数えない
+    expect(s.hintsUsed).toEqual({ p3: 2 })
+    expect(s.mistakes).toEqual({ p3: 2 })
+    // 今いる部屋は、最後に保存したタブのもの
+    expect(s.room).toBe('library')
+  })
+
+  it('「はじめから」で初期化した進行は、他のタブの古い状態から保存しても復活しない', () => {
+    const store = memoryStore()
+    saveState(
+      clocktower,
+      play(initialState(clocktower), [
+        { type: 'solve', id: 'p1' },
+        { type: 'solve', id: 'p2' },
+      ]),
+      store,
+    )
+    const tabA = loadState(clocktower, store)
+    const tabB = loadState(clocktower, store)
+
+    saveState(clocktower, play(tabA, [reset(tabA, store)]), store)
+    // B は初期化を知らないまま操作して保存する
+    saveState(
+      clocktower,
+      play(tabB, [
+        { type: 'move', to: 'study' },
+        { type: 'solve', id: 'p4' },
+      ]),
+      store,
+    )
+
+    const s = loadState(clocktower, store)
+    expect(s.solved).toEqual([])
+    expect(s.visited).toEqual(['hall'])
+    expect(s.generation).toBe(1)
+    expect(scenarioStatus(clocktower, s)).toEqual({ kind: 'new' })
+  })
+
+  it('別のタブが先に何度初期化していても、古いタブの「はじめから」はその進行と混ざらない', () => {
+    const store = memoryStore()
+    const tabA = loadState(clocktower, store)
+    // B が「はじめから」を 2 回押してから謎を解く
+    let tabB = loadState(clocktower, store)
+    for (let i = 0; i < 2; i++) {
+      tabB = play(tabB, [reset(tabB, store)])
+      saveState(clocktower, tabB, store)
+    }
+    saveState(clocktower, play(tabB, [{ type: 'solve', id: 'p1' }]), store)
+
+    // A は B の初期化を知らないまま「はじめから」を押して、謎を解く
+    const a1 = play(tabA, [reset(tabA, store), { type: 'solve', id: 'p2' }])
+    saveState(clocktower, a1, store)
+
+    const s = loadState(clocktower, store)
+    expect(s.solved).toEqual(['p2'])
+    expect(s.generation).toBe(3)
+  })
+
+  it('古いタブの保存で「解決済み」と開始の記録が消えない', () => {
+    const store = memoryStore()
+    const stale = loadState(clocktower, store)
+    saveState(
+      clocktower,
+      { ...stale, started: true, solved: clocktower.puzzleOrder, cleared: true },
+      store,
+    )
+    saveState(clocktower, stale, store)
+
+    const s = loadState(clocktower, store)
+    expect(s.cleared).toBe(true)
+    expect(s.started).toBe(true)
+  })
+
+  it('別のタブで解いた後の誤答・ヒントは数えず、解く前の分は残す', () => {
+    const store = memoryStore()
+    const tabA = loadState(clocktower, store)
+    // B は p1 を解く前に、ヒントと誤答を 1 回ずつ記録する
+    const b1 = play(loadState(clocktower, store), [
+      { type: 'hint', id: 'p1' },
+      { type: 'mistake', id: 'p1' },
+    ])
+    saveState(clocktower, b1, store)
+    saveState(clocktower, play(tabA, [{ type: 'solve', id: 'p1' }]), store)
+    // B は A が解いたことを知らないまま、同じ謎でヒントと誤答を重ねる
+    const b2 = play(b1, [
+      { type: 'hint', id: 'p1' },
+      { type: 'mistake', id: 'p1' },
+    ])
+    saveState(clocktower, b2, store)
+
+    const s = loadState(clocktower, store)
+    expect(s.hintsUsed).toEqual({ p1: 1 })
+    expect(s.mistakes).toEqual({ p1: 1 })
+  })
+
+  it('壊れた保存データには合わせず、手元の状態で上書きする', () => {
+    const store = memoryStore({ 'clocktower-mystery:v1': '{壊れた' })
+    // 開始の部屋と最初の証拠を持たない進行（更新前の版が書いた保存データから読み込める）
+    const state = { ...initialState(clocktower), room: 'study', visited: ['study'], evidence: [] }
+    saveState(clocktower, state, store)
+    expect(JSON.parse(store.data.get('clocktower-mystery:v1')!)).toEqual(state)
+  })
+})
+
 describe('読み込み時の ID の検証', () => {
   it('シナリオに無い部屋・謎・証拠の ID を取り除き、部屋は開始の部屋へ戻す', () => {
     const raw = JSON.stringify({
@@ -180,7 +331,10 @@ describe('読み込み時の ID の検証', () => {
   })
 
   it('型の合わない項目は初期値に戻し、壊れたデータは初期状態にする', () => {
-    const s = parseSave(JSON.stringify({ solved: 'p1', hintsUsed: [1], room: 5 }), clocktower)
+    const s = parseSave(
+      JSON.stringify({ solved: 'p1', hintsUsed: [1], room: 5, generation: -1 }),
+      clocktower,
+    )
     expect(s).toEqual(initialState(clocktower))
     for (const raw of ['null', '42', '[]', '"x"', '{壊れた', '']) {
       expect(parseSave(raw, clocktower)).toEqual(initialState(clocktower))

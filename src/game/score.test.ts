@@ -39,7 +39,11 @@ describe('ヒントと誤答の記録', () => {
   })
 
   it('はじめからやり直すと記録も消える', () => {
-    const s = play([{ type: 'hint', id: 'p3' }, { type: 'mistake', id: 'p3' }, { type: 'reset' }])
+    const s = play([
+      { type: 'hint', id: 'p3' },
+      { type: 'mistake', id: 'p3' },
+      { type: 'reset', generation: 1 },
+    ])
     expect(s.hintsUsed).toEqual({})
     expect(s.mistakes).toEqual({})
   })
@@ -100,7 +104,7 @@ describe('開いた謎の記録（seen）', () => {
   it('解いた謎も開いた謎として記録し、はじめからで消える', () => {
     const s = play([{ type: 'solve', id: 'p1' }])
     expect(s.seen).toEqual(['p1'])
-    expect(play([{ type: 'reset' }], s).seen).toEqual([])
+    expect(play([{ type: 'reset', generation: 1 }], s).seen).toEqual([])
   })
 
   it('この項目の無い古い保存データも読み込める', () => {
