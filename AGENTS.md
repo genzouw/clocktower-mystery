@@ -190,7 +190,16 @@ Markdown を変更したときは `npx markdownlint-cli2`、ワークフロー�
 画像を git の履歴に入れるとリポジトリが大きくなり、後から消すと過去の PR の画像が壊れるため、次の順で選んでください。
 
 1. PR の本文かコメントに画像を添付する (**SHOULD**)。GitHub の添付ファイルとして保存され、git の履歴に入らない。
-2. 添付できない環境 (`gh` だけを使うエージェントなど) では、専用ブランチ `screenshots` の `pr-<PR 番号>/` に置く (**MAY**)。
+2. 添付できない環境 (`gh` だけを使うエージェントなど) では、専用ブランチ `pr-screenshots` の `pr-<PR 番号>/` に置く (**MAY**)。
    - 1 つの PR で合計 500 KB までにする (**MUST**)。WebP への変換か減色で圧縮し、全画面でなく変化した部分を切り出す。
    - PR ごとに新しいブランチを作らない (**MUST NOT**)。
-   - `main` から分岐させず、画像だけを含むブランチにする (**MUST**)。無ければ `git switch --orphan screenshots` で作る。
+   - `main` から分岐させず、画像だけを含むブランチにする (**MUST**)。作業中のファイルが混ざらないように、次の手順で別の作業ツリーを作り、その中でコミットする。
+
+     ```bash
+     # リモートに pr-screenshots があるとき
+     git fetch origin pr-screenshots
+     git worktree add -B pr-screenshots <空のディレクトリ> FETCH_HEAD
+
+     # 無いとき
+     git worktree add --orphan -b pr-screenshots <空のディレクトリ>
+     ```
