@@ -22,6 +22,8 @@
 
 この表は `solve.ts` の `SUSPECT_TRAITS` にあたります。
 値を変えるときは、証拠の文（`evidence.ts`）、結末の推理（`ending.ts`）、q12 のヒント（`puzzles.ts`）も同時に直します。
+「停電中に一人だった」の列を変えるときは、q2 の証言と答え（`puzzles.ts`）、`solve.ts` の `liars()`、`observatory.test.ts` の q2 の総当たりも直します。
+証言とこの列の食い違いは、テストでは検出できません。
 
 ## 偽の手がかりは、3 つの条件から退けられる
 
