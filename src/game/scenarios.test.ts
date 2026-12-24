@@ -145,6 +145,43 @@ describe.each(SCENARIOS)('構造: $id', (scenario) => {
   })
 })
 
+// 画面から入力できる答えだけが正解になることを確かめる。入力の制約は `PuzzleModal` にある
+describe.each(SCENARIOS)('画面からの入力: $id', (scenario) => {
+  it.each(scenario.puzzleOrder)('%s：正解を入力でき、正解でない入力を拒む', (id) => {
+    const puzzle = scenario.puzzles[id]
+    switch (puzzle.kind) {
+      case 'choice': {
+        // 選択肢のボタンだけが押せる
+        expect(new Set(puzzle.choices).size, '選択肢の重複').toBe(puzzle.choices.length)
+        expect(puzzle.choices).toContain(puzzle.answer)
+        const accepted = puzzle.choices.filter((c) => isCorrect(puzzle, c))
+        expect(accepted).toEqual([puzzle.answer])
+        break
+      }
+      case 'code': {
+        // 数字キーだけが押せ、`length` 桁そろうまで決定できない
+        expect(puzzle.answer).toMatch(/^[0-9]+$/)
+        expect(puzzle.answer).toHaveLength(puzzle.length)
+        expect(isCorrect(puzzle, puzzle.answer)).toBe(true)
+        for (let i = 0; i < puzzle.length; i++) {
+          const digit = (Number(puzzle.answer[i]) + 1) % 10
+          const wrong = puzzle.answer.slice(0, i) + digit + puzzle.answer.slice(i + 1)
+          expect(isCorrect(puzzle, wrong), wrong).toBe(false)
+        }
+        break
+      }
+      case 'text': {
+        for (const answer of puzzle.answers) {
+          expect(isCorrect(puzzle, answer), answer).toBe(true)
+          expect(isCorrect(puzzle, `${answer}ではない`), answer).toBe(false)
+        }
+        expect(isCorrect(puzzle, ''), '空の入力').toBe(false)
+        break
+      }
+    }
+  })
+})
+
 // 謎の答えが問題文の条件から一意に決まることを、総当たりで確かめる
 describe.each(SCENARIOS)('謎の解が一意に決まる: $id', (scenario) => {
   const solvers = SOLVERS[scenario.id] ?? {}
