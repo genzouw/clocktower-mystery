@@ -14,7 +14,7 @@ function permutations<T>(items: T[]): T[][] {
   )
 }
 
-/** 最後の謎の容疑者と、推理に使う 3 つの条件（doc-2「シナリオ 2 の物語」の表） */
+/** 最後の謎の容疑者と、推理に使う 3 つの条件（docs/scenario-observatory.md の表） */
 export const SUSPECT_TRAITS = [
   { name: '助手・氷室', grid: true, knowsCode: true, noAlibi: true },
   { name: '記者・早瀬', grid: false, knowsCode: false, noAlibi: false },

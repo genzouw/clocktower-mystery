@@ -1,0 +1,205 @@
+# AGENTS.md — AI コーディングエージェント向けポリシー
+
+本ドキュメントは、自律型コーディングエージェント (Jules / Devin / Codex / Claude Code / GitHub Copilot / Cursor / Cline / Windsurf / Aider / Sweep / PR-Agent 等) が、公開 OSS リポジトリ [`genzouw/clocktower-mystery`](https://github.com/genzouw/clocktower-mystery) で作業し Pull Request を作成するときに **必ず守るべき規範** を定義します。
+キーワードの解釈は [RFC 2119](https://www.ietf.org/rfc/rfc2119.txt) ([日本語訳](https://www.nic.ad.jp/ja/tech/ipa/RFC2119JA.html)) に従います (MUST / MUST NOT / SHOULD / SHOULD NOT / MAY)。
+
+このファイルは [agents.md 規格](https://agents.md/) に従って配置しています。Jules や Codex などの主要エージェントは、このファイルをリポジトリルートから自動的に読み込みます。
+
+---
+
+## 1. 最重要原則: 公開 OSS で完全無料の SaaS・AI・ツールのみを利用する
+
+本リポジトリの CI/CD および自動化ワークフローでは、**公開 OSS リポジトリ向けに「完全無料で利用可能」な SaaS / AI / ツールのみ** を利用します。
+「完全無料」の定義は、以下のすべてを満たすことです。
+
+1. 公開 OSS リポジトリ (パブリックな GitHub リポジトリ) で利用する場合に、課金が一切発生しないこと
+2. 利用にあたって従量課金 API キー / トークンを必要としないこと
+3. 利用量・レート制限・期間制限を超えた瞬間に課金が始まる "無料枠" 型でないこと
+4. 有料プラン / 有料ライセンス / 有料トライアル / シート課金 / クレジットカード登録を必要としないこと
+
+上記をひとつでも満たさないサービスを組み込む PR は **MUST NOT** で、提出された場合は内容の良し悪しにかかわらず自動的にクローズされます。ただし、5章の手続きに従い PR 作成前に Issue でリポジトリオーナー (@genzouw) の明示的な承認を得ている場合はこの限りではありません。
+
+### 1.1 MUST NOT — これらを含む PR は問答無用でクローズされます
+
+- **MUST NOT**: LLM プロバイダの API キー / トークンを GitHub Secrets に登録し、CI ワークフロー / GitHub Action から呼び出す構成の追加。
+  - 該当する API キー例 (これらに限らない):
+    - `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`
+    - `OPENAI_API_KEY`, `OPENAI_API_BASE_URL`
+    - `ANTHROPIC_API_KEY`, `CLAUDE_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`
+    - `MISTRAL_API_KEY`, `COHERE_API_KEY`, `GROQ_API_KEY`
+    - `DEEPSEEK_API_KEY`, `PERPLEXITY_API_KEY`, `XAI_API_KEY`, `TOGETHER_API_KEY`
+    - `HUGGINGFACE_API_TOKEN` (推論 API として使う場合)
+  - **「無料枠内に収まる前提」での利用も MUST NOT です**。レート制限到達時に課金が始まる構造そのものを禁止しています。
+  - **OpenAI 互換エンドポイント経由 (`OPENAI_API_BASE_URL` を Gemini や DeepSeek 等に向けるパターン) も同じく MUST NOT** です。鍵の名称ではなく「課金可能な API へ繋がる鍵を登録する行為」を禁止しています。
+- **MUST NOT**: 従量課金の外部 API キーを要する検索・スクレイピング系サービスの CI 組み込み (`TAVILY_API_KEY`, `EXA_API_KEY`, `SERPAPI_KEY`, `BRAVE_API_KEY` 等)。
+- **MUST NOT**: 有料プラン / 有料ライセンス / 有料トライアル / クレジットカード登録を必要とするサービスの CI 組み込み。
+- **MUST NOT**: 公開 OSS リポジトリでも Pro プラン以上を要求する SaaS の追加。
+- **MUST NOT**: リポジトリオーナーに新規 Secret の発行・登録を依頼する PR (OIDC / 公開鍵証明を用いず、人手で鍵を回す構成のもの)。
+- **MUST NOT**: 既存テスト / lint / セキュリティスキャンをスキップ / 無効化 / コメントアウトして提出すること。
+- **MUST NOT**: 既に本リポジトリに導入済みのツールと機能が重複する追加 (`.github/workflows/` 配下を必ず事前確認すること)。
+- **MUST NOT**: サードパーティ GitHub Action をタグ参照 (`@v1` 等) のみで導入すること。**フルコミット SHA で pin** してください。
+- **MUST NOT**: ローカル LLM (Ollama / llama.cpp / LocalAI / vLLM 等) を CI の runner 上で起動し、その推論結果を使う自動化の追加。PR レビュー、Issue トリアージ、アクセシビリティ検査、ドキュメント生成、ハルシネーション検知など、用途を問いません。
+  - API キーも課金も不要ですが、それは採用の理由になりません。runner の CPU で動かせる小型モデル (`qwen2.5-coder:0.5b` 等) は出力の質が低く、有害な修正提案を PR に投稿した実例があります ([genzouw/monopo#664](https://github.com/genzouw/monopo/issues/664))。
+  - 「完全無料・シークレットレスな AI 自動化」を掲げた [genzouw/toique#961](https://github.com/genzouw/toique/pull/961) は、同種の PR としてクローズ済みです。類似の PR を作成しないでください。
+  - モデルや実行方法を差し替えても (別のモデル、別のランタイム、コンテナ実行、self-hosted runner) 同じく MUST NOT です。
+  - 禁止しているのは CI/CD および自動化ワークフローへの組み込みです。開発者個人の端末で Ollama 等を動かすことは **MAY** です。
+
+### 1.2 SHOULD — 強く推奨される慣行
+
+- **SHOULD**: 公式 (GitHub / OpenSSF / 主要 OSS 組織) または Verified creator の発行元から提供される GitHub Action / GitHub App を優先する。
+- **SHOULD**: ワークフローの `permissions:` は最小権限から始める (`contents: read` を既定とし、必要なジョブで個別に書込権限を付与)。
+- **SHOULD**: ワークフローに `concurrency:` を設定し、同一 PR / ref への多重起動を抑止する。
+- **SHOULD**: 判断に迷う場合は PR を作らず、Issue でリポジトリオーナー (@genzouw) に相談する。
+
+### 1.3 MAY — 採用してよい構成
+
+- **MAY**: GitHub Marketplace の「公開 OSS リポジトリ向け完全無料プラン」で提供される Action / App。
+- **MAY**: GitHub App の「公開 OSS リポジトリ向け完全無料枠」で、API キーの登録が不要なもの (例: CodeRabbit の OSS 無料枠)。
+- **MAY**: 完全無料で配布されている GitHub Action (Marketplace 登録の有無は問わない)。
+- **MAY**: リポジトリ内で完結するスクリプト / Make ターゲット (外部 SaaS 連携を伴わないもの)。
+- **MAY**: 既存ワークフローのキャッシュ最適化、並列化、Action の SHA pin 更新といった、課金を伴わない構造改善。
+
+### 1.4 ローカル環境と CI の区別
+
+本ポリシーが禁止しているのは **CI/CD および自動化ワークフローへの組み込み** です。
+開発者個人のローカル環境で、自分のアカウント・自分の負担で AI ツール (Claude Code / Cursor / Antigravity CLI (agy) 等) を使うことは **MAY** です。
+
+`ANTHROPIC_API_KEY` / `GEMINI_API_KEY` などを自分のシェルの環境変数として `export` して使うことは **MAY** です。
+一方、同じ鍵を GitHub Secrets へ登録し CI から参照することは **MUST NOT** です。
+
+### 1.5 CI による自動検出範囲
+
+`.github/workflows/free-policy.yml` (実体は [`genzouw/ci-workflows`](https://github.com/genzouw/ci-workflows) の reusable workflow) が、本ポリシーのうち構文的に判定できる違反を検出します。違反を検出すると job が失敗します (`enforce: true`)。
+走査対象は、`.github/` 配下の YAML / JSON、リポジトリルート直下の Renovate 設定 (`renovate.json` 等)、composite action 定義 (`action.yml` / `action.yaml`) です。Markdown やソースコードは走査しません。
+
+**CI が自動検出するもの**
+
+| 検出内容                                                                                                 | 対応する MUST NOT                      |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 許可リストに無い `secrets.*` 参照、および `secrets: inherit`                                             | LLM / 従量課金 API キーの Secrets 登録 |
+| 従量課金 API キーを示す変数名 (`*_API_KEY` / `*_API_TOKEN` / `*_SECRET_KEY` / プロバイダ名付きの鍵・URL) | 同上 (`vars.*` や平文での指定も含む)   |
+| 課金可能な LLM / 検索 API のエンドポイントホスト名                                                       | OpenAI 互換エンドポイント経由での利用  |
+
+`secrets.*` は許可リスト方式です。本リポジトリのスタブは `allowed_secrets` を指定していないため、**`GITHUB_TOKEN` 以外の参照はすべて違反として検出** されます。
+サードパーティ Action のタグ参照 (SHA 未ピン留め) は、`free-policy` ではなく `actionlint` と `zizmor` が検出します。
+
+**CI が自動検出しないもの (レビューで判断します)**
+
+- 有料プラン / 有料ライセンス / 有料トライアル / クレジットカード登録を必要とするサービスの導入
+- 公開 OSS リポジトリでも Pro プラン以上を要求する SaaS の追加
+- リポジトリオーナーへの新規 Secret 発行依頼
+- そのサービスが「無料枠」型かどうかの判定
+- 既存テスト / lint / セキュリティスキャンのスキップ・無効化
+- 既に導入済みのツールとの機能重複
+
+いずれも意味的な判断が必要なため、PR 本文での説明 (3 章) とレビューでカバーします。**`free-policy` が成功したことは、本ポリシーへの適合を意味しません。**
+
+**例外の指定 (マーカーと `allowed_secrets`)**
+
+誤検知や、課金を伴わない正当な参照を除外する手段は次の 2 つです。
+
+- 対象行に `free-policy: allow <理由>` を含むコメントを書く
+- スタブ (`.github/workflows/free-policy.yml`) の `allowed_secrets` に Secret 名を追加する。鍵名パターン (`*_API_KEY` / `*_API_TOKEN` / `*_SECRET_KEY`・プロバイダ名付き) に合致する名前は指定できず、指定すると `enforce` の値にかかわらず job が失敗する (プロバイダ名付きでなく、名前に `GITHUB` を単語として含むものを除く)。その場合は行内マーカーを使う。ただし、プロバイダ名付きの鍵名を含む行は、行内マーカーでも除外できない
+
+どちらも次のルールに従ってください。
+
+- **MUST**: 追加した例外とその理由を PR 本文にも書く。
+- **MUST NOT**: 本ポリシーから外れる導入 (1.1 節の MUST NOT に該当するもの) を、例外の指定だけで通すこと。例外の指定は 5 章の事前承認の代わりになりません。該当する場合は、PR を作成する前に Issue で承認を得てください。
+- 新規 Secret が必要になる場合は、6 章のとおり PR を作らずに Issue で提案してください。
+
+---
+
+## 2. PR を作成する前のチェックリスト (MUST すべて満たす)
+
+- [ ] 追加するサービスが「公開 OSS リポジトリで完全無料で利用可能」であることを、**公式の料金ページ / ドキュメントの URL** で証明している。
+- [ ] LLM プロバイダの API キー / 従量課金 API キーを GitHub Secrets に追加していない。`GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` 等を `secrets.*` から参照する記述が、新規または変更されたファイルに含まれていない。`OPENAI_API_BASE_URL` など課金可能な OpenAI 互換エンドポイントへの設定変更も対象に含む。
+- [ ] 「無料枠内に収まる前提」の利用ではなく、「課金が一切発生しない構成」であることを PR 本文に明記している。
+- [ ] 追加する GitHub Action は **フルコミット SHA で pin** している。
+- [ ] `.github/workflows/` 配下の既存ワークフローと機能が重複していないことを確認した。
+- [ ] 既存テスト / lint / セキュリティスキャンをスキップ・削除していない。
+- [ ] リポジトリオーナーへ新規 Secret の登録を依頼していない。依頼が必要なら PR ではなく Issue で提案している。
+- [ ] `free-policy: allow` のマーカーや `allowed_secrets` で例外を足した場合、その内容と理由を PR 本文に書いている (1.5 節)。
+
+## 3. PR 本文に必ず含めるべき情報
+
+PR 説明文には以下を **MUST** で、**日本語で** 含めてください。
+
+1. **目的**: この変更で何を改善したいか (1〜3 文)。
+2. **変更内容**: 追加・更新・削除するファイルの一覧。
+3. **「公開 OSS で完全無料」の証明**: 公式の料金ページ URL と、無料で利用できる条件の引用。外部サービスを一切追加しない変更ではその旨を明記。
+4. **既存ツールとの重複がないことの確認**。
+5. **マージ前に必要な手動セットアップ手順**: リポジトリ設定変更や App のインストールが必要なら、オーナーがそのまま実行できる粒度の番号付き手順で書く。
+6. **想定リスクとロールバック手順**。
+7. **動作確認結果**: ローカルで実行したコマンドとその結果。
+
+## 4. 言語規約
+
+- PR タイトル、PR 説明文、コミットメッセージ、ソースコード内コメント、ドキュメントは **日本語** で記載する。
+- 技術用語 (GitHub Actions / CI/CD / API キー / Marketplace 等) と識別子は原語のままでよい。
+- コミットメッセージおよび PR タイトルは [Conventional Commits](https://www.conventionalcommits.org/ja/v1.0.0/) に従う。
+
+## 5. 例外申請プロセス (SHOULD)
+
+本ポリシーから外れる導入を検討したい場合は、PR を作成する **前に** Issue で提案し、リポジトリオーナー (@genzouw) の明示的な承認を **SHOULD** 取得してください。
+
+Issue で明示的な承認を得た例外は、1.1 の自動クローズ規則より **優先** され、承認された内容の範囲内で PR を作成できます。承認を得ずに提出された有料サービス導入 PR は、Issue の有無にかかわらず自動的にクローズされます。
+Issue では「なぜ既存の無料サービスでは目的を達成できないか」「課金リスクをどう管理するか」を明確に書いてください。
+
+「とりあえず PR を作って判断してもらう」というアプローチは取らないでください。レビューコストが発生し、結果として全員の生産性を下げます。
+
+## 6. 判断に迷ったときのフローチャート
+
+迷ったら次の順番で安全側に倒してください。
+
+1. 課金が一切発生しないことに 100% の確信が持てない → PR を作らずに Issue で提案する。
+2. 既存ツールと重複しているか判断できない → PR を作らずに Issue で提案する。
+3. 新規 Secrets / 追加権限が必要である → PR を作らずに Issue で提案する。
+
+## 7. 本ポリシーの適用範囲
+
+本ポリシーは [@genzouw](https://github.com/genzouw) が公開しているすべての公開リポジトリに共通で適用されます。
+
+## 8. このリポジトリ固有の事項
+
+1〜7 章は公開リポジトリに共通の規範です。
+この章は、`clocktower-mystery` だけの決まりを定めます。
+
+### 8.1 検証コマンド
+
+PR を出す前に、次をすべて成功させてください (**MUST**)。CI (`.github/workflows/ci.yml`) も同じ内容を検証します。
+
+```bash
+npm ci
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+Markdown を変更したときは `npx markdownlint-cli2`、ワークフローを変更したときは `actionlint` も実行してください (**SHOULD**)。
+
+### 8.2 シナリオと謎の変更
+
+- シナリオや謎を足す手順は、[README.md](README.md) の「開発」に従う。
+- シナリオ 2 の容疑者・偽の手がかり・謎の配置を変えるときは、先に [docs/scenario-observatory.md](docs/scenario-observatory.md) を読み、データ・テスト・同ページをそろえて直す。
+
+### 8.3 PR のスクリーンショットの置き場所
+
+画面を変える PR には、変更前後のスクリーンショットを付けます。
+画像を git の履歴に入れるとリポジトリが大きくなり、後から消すと過去の PR の画像が壊れるため、次の順で選んでください。
+
+1. PR の本文かコメントに画像を添付する (**SHOULD**)。GitHub の添付ファイルとして保存され、git の履歴に入らない。
+2. 添付できない環境 (`gh` だけを使うエージェントなど) では、専用ブランチ `pr-screenshots` の `pr-<PR 番号>/` に置く (**MAY**)。
+   - 1 つの PR で合計 500 KB までにする (**MUST**)。WebP への変換か減色で圧縮し、全画面でなく変化した部分を切り出す。
+   - PR ごとに新しいブランチを作らない (**MUST NOT**)。
+   - `main` から分岐させず、画像だけを含むブランチにする (**MUST**)。作業中のファイルが混ざらないように、次の手順で別の作業ツリーを作り、その中でコミットする。
+
+     ```bash
+     # リモートに pr-screenshots があるとき
+     git fetch origin pr-screenshots
+     git worktree add -B pr-screenshots <空のディレクトリ> FETCH_HEAD
+
+     # 無いとき
+     git worktree add --orphan -b pr-screenshots <空のディレクトリ>
+     ```
