@@ -35,7 +35,7 @@ npm run build      # dist/ に静的ファイルを出力
 | `src/game/`       | シナリオごとの謎・部屋・証拠のデータ（`scenarios/<id>/`）と進行ロジック |
 | `src/components/` | 画面の部品（部屋のシーン、謎のモーダル、手帳、見取り図）                |
 
-シナリオを足すときは、`src/game/scenarios/<id>/` に部屋（`rooms.ts`）・間取り（`layout.ts`）・謎・証拠・結末・総当たり関数と、それらを `Scenario` に組み立てる `index.ts` を置き、`src/game/scenarios/index.ts` の `SCENARIOS` に登録します。謎を追加・変更したときは、総当たり関数を `src/game/scenarios/<id>/solve.ts` に足します。共通テスト `src/game/scenarios.test.ts` が全謎で解が 1 つに決まることを検証し、総当たり関数の無い謎があると失敗します。
+シナリオを足すときは、`src/game/scenarios/<id>/` に部屋（`rooms.ts`）・間取り（`layout.ts`）・謎・証拠・結末・総当たり関数と、それらを `Scenario` に組み立てる `index.ts` を置き、`src/game/scenarios/index.ts` の `SCENARIOS` に登録します。謎を追加・変更したときは、総当たり関数を `src/game/scenarios/<id>/solve.ts` に足します。共通テスト `src/game/scenarios.test.ts` が全謎で解が 1 つに決まることを検証し、総当たり関数の無い謎があると失敗します。シナリオ 2 の容疑者・偽の手がかり・謎の配置は、[docs/scenario-observatory.md](docs/scenario-observatory.md) にまとめています（犯人が書いてあります）。
 
 ## デプロイ
 

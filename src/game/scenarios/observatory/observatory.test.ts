@@ -55,7 +55,7 @@ describe('シナリオ 2：雪の天文台と消えた彗星 — 部屋と配置
     }
   })
 
-  it('謎は doc-2 の部屋に 1 つずつ置かれている', () => {
+  it('謎は、設計（docs/scenario-observatory.md）の部屋に 1 つずつ置かれている', () => {
     const where: Record<PuzzleId, RoomId> = {
       q1: 'entrance',
       q2: 'lounge',
@@ -158,7 +158,7 @@ describe('シナリオ 2 — 証拠の取れる物', () => {
     stargazing: 'study',
   }
 
-  it('観察で取れる証拠は、それぞれ doc-2 の部屋の物にあり、謎の無い物に付いている', () => {
+  it('観察で取れる証拠は、設計（docs/scenario-observatory.md）の部屋の物にあり、謎の無い物に付いている', () => {
     const found: Record<string, RoomId> = {}
     for (const { room, h } of hotspots) {
       if (!h.evidence) continue
