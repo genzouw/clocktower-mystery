@@ -34,7 +34,7 @@
     {
       "description": [
         "GitHub Actions の更新のプレフィックスとラベル (Dependabot の commit-message.prefix と同じ)",
-        "prConcurrentLimit は専用の枠にならず全 open PR の件数と比べられるため指定せず、prPriority で先に作らせる。"
+        "prConcurrentLimit は専用の枠にならず、脆弱性修正を除く Renovate の open PR 全体の件数と比べられるため指定せず、prPriority で先に作らせる。"
       ],
       "matchManagers": ["github-actions"],
       "semanticCommitType": "ci",
