@@ -5,9 +5,10 @@
   "semanticCommits": "enabled",
   "semanticCommitScope": "deps",
   "timezone": "Asia/Tokyo",
-  "schedule": ["after 9am and before 10am"],
+  "schedule": ["* 9-12 * * *"],
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "prHourlyLimit": 0,
   "prConcurrentLimit": 10,
   "labels": ["dependencies"],
   "reviewers": ["genzouw"],
@@ -31,11 +32,14 @@
       "semanticCommitType": "chore"
     },
     {
-      "description": "GitHub Actions の更新のプレフィックスとラベル (Dependabot の commit-message.prefix と同じ)",
+      "description": [
+        "GitHub Actions の更新のプレフィックスとラベル (Dependabot の commit-message.prefix と同じ)",
+        "prConcurrentLimit は専用の枠にならず、脆弱性修正を除く Renovate の open PR 全体の件数と比べられるため指定せず、prPriority で先に作らせる。"
+      ],
       "matchManagers": ["github-actions"],
       "semanticCommitType": "ci",
       "addLabels": ["github-actions"],
-      "prConcurrentLimit": 5
+      "prPriority": 1
     },
     {
       "description": "npm / bun の更新には npm ラベルを付ける",
