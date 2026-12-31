@@ -32,11 +32,14 @@
       "semanticCommitType": "chore"
     },
     {
-      "description": "GitHub Actions の更新のプレフィックスとラベル (Dependabot の commit-message.prefix と同じ)",
+      "description": [
+        "GitHub Actions の更新のプレフィックスとラベル (Dependabot の commit-message.prefix と同じ)",
+        "prConcurrentLimit は専用の枠にならず全 open PR の件数と比べられるため指定せず、prPriority で先に作らせる。"
+      ],
       "matchManagers": ["github-actions"],
       "semanticCommitType": "ci",
       "addLabels": ["github-actions"],
-      "prConcurrentLimit": 5
+      "prPriority": 1
     },
     {
       "description": "npm / bun の更新には npm ラベルを付ける",
