@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   markdownlint:
-    uses: genzouw/ci-workflows/.github/workflows/markdownlint.yml@c92a15a424cf7839757e8510fd72db1045ad46ea # v12.0.0
+    uses: genzouw/ci-workflows/.github/workflows/markdownlint.yml@9976351a0f7485b7f5564777c02e24e9417e8050 # v12.0.3
     with:
       # 既定では違反があっても実行が成功するため、失敗させる
       fail: true
